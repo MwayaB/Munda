@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: munda
+      POSTGRES_USER: munda
+      POSTGRES_PASSWORD: munda_local
+    ports:
+      - '5432:5432'
+    volumes:
+      - munda_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U munda']
+      interval: 3s
+      timeout: 3s
+      retries: 10
+volumes:
+  munda_postgres:

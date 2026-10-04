@@ -1,0 +1,16 @@
+**/dist
+**/node_modules
+**/.expo
+.pnpm-store
+design
+output
+tmp
+*.fig
+*.free
+*.png
+*.pdf
+docs/architecture/*
+munda.html
+munda_2.html
+MUNDA-*.md
+CLAUDE-MVP-HANDOFF-PROMPT.md

@@ -1,0 +1,6 @@
+* text=auto eol=lf
+
+*.fig binary
+*.free binary
+*.png binary
+*.pdf binary

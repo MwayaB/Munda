@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Munda Operator",
+    "slug": "munda-operator",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "android": {
+      "package": "mw.munda.operator",
+      "permissions": ["CAMERA", "RECORD_AUDIO", "ACCESS_NETWORK_STATE"]
+    },
+    "plugins": [
+      ["expo-camera", { "cameraPermission": "Allow Munda to capture task evidence." }],
+      [
+        "expo-audio",
+        { "microphonePermission": "Allow Munda to record original Chichewa evidence." }
+      ],
+      "expo-sqlite"
+    ],
+    "extra": {
+      "eas": { "projectId": "SET_DURING_EXPO_SETUP" }
+    }
+  }
+}
