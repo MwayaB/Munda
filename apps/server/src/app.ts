@@ -46,6 +46,7 @@ import {
   type WeatherLocation,
   type WeatherProvider,
 } from './weather/provider.js';
+import { forecastMatchesLocation } from './domain/weather-linking.js';
 import { CachedWeatherProvider } from './weather/cache.js';
 import {
   MemoryPlannerSetupRepository,
@@ -178,7 +179,9 @@ export function createApp(
     const forecast = await weather.forecast(input);
     if (request.query.farmId) {
       const farmId = z.string().uuid().parse(request.query.farmId);
-      await repository.get(farmId);
+      const farm = await repository.get(farmId);
+      if (!forecastMatchesLocation(forecast, farm))
+        throw new InvariantError('Weather location does not match the recorded farm locality.');
       await work.addWeatherSnapshot(farmId, forecast);
     }
     return reply
@@ -644,6 +647,7 @@ export function createApp(
         farmId,
         submissionId,
         CompleteSubmissionReviewSchema.parse(request.body),
+        await repository.get(farmId),
       );
       let insight = null;
       let suggestion = null;

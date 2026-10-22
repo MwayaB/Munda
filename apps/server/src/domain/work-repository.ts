@@ -3,6 +3,7 @@ import pg from 'pg';
 import { z } from 'zod';
 import type {
   Marker,
+  FarmProfile,
   Plan,
   PlannerTask,
   PlannerNotice,
@@ -17,6 +18,8 @@ import type {
   WorkState,
 } from '@munda/contracts';
 import { LocalSubmissionSchema, instrumentFarmPlanFor } from '@munda/contracts';
+import { selectObservationWeather } from './weather-linking.js';
+import { hydrateReferenceState, persistReferenceState } from './reference-state-storage.js';
 import { persistSuggestionContext, persistSuggestions } from './suggestion-context-storage.js';
 import type { FollowUpSuggestionContext } from '../ai/context.js';
 import { InvariantError, VersionConflictError } from './farm-repository.js';
@@ -41,7 +44,7 @@ export class WorkRepository {
   private states = new Map<string, WorkState>();
   private versions = new Map<string, number>();
   private snapshots = new WeakMap<object, number>();
-  private loaded = new Set<string>();
+  private baselines = new WeakMap<object, WorkState>();
   private pool: pg.Pool | null;
   private changeFeeds = new Map<
     string,
@@ -58,33 +61,56 @@ export class WorkRepository {
     string,
     Map<string, { error: string; message: string } | null>
   >();
-  constructor(connectionString = process.env.DATABASE_URL ?? process.env.MUNDA_DATABASE_URL) {
-    this.pool = connectionString ? new pg.Pool({ connectionString }) : null;
+  constructor(
+    connection: string | pg.Pool | undefined = process.env.DATABASE_URL ??
+      process.env.MUNDA_DATABASE_URL,
+  ) {
+    this.pool =
+      typeof connection === 'string'
+        ? connection
+          ? new pg.Pool({ connectionString: connection })
+          : null
+        : (connection ?? null);
   }
   private async state(farmId: string) {
-    if (!this.loaded.has(farmId) || this.pool) {
-      let value: WorkState | undefined;
-      if (this.pool) {
-        const result = await this.pool.query<{ state: WorkState; version: number }>(
+    let value: WorkState;
+    let version: number;
+    if (this.pool) {
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+        const result = await client.query<{ state: WorkState; version: number }>(
           'SELECT state,version FROM farm_work_states WHERE farm_id = $1',
           [farmId],
         );
-        value = result.rows[0]?.state;
-        const normalized = await this.hydrateNormalizedPlansAndTasks(farmId);
+        const normalized = await this.hydrateNormalizedPlansAndTasks(farmId, client);
+        const references = await hydrateReferenceState(client, farmId);
         value = {
           ...empty(),
-          ...(value ?? {}),
+          ...result.rows[0]?.state,
+          ...references,
           plans: normalized.plans,
           plannerTasks: normalized.tasks,
         };
-        this.versions.set(farmId, result.rows[0]?.version ?? 0);
+        version = result.rows[0]?.version ?? 0;
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
       }
-      this.states.set(farmId, { ...empty(), ...(value ?? {}) });
-      if (!this.versions.has(farmId)) this.versions.set(farmId, 0);
-      this.loaded.add(farmId);
+    } else {
+      value = this.states.get(farmId) ?? empty();
+      version = this.versions.get(farmId) ?? 0;
     }
-    const snapshot = structuredClone(this.states.get(farmId)!);
-    this.snapshots.set(snapshot, this.versions.get(farmId) ?? 0);
+    if (!this.pool) {
+      this.states.set(farmId, structuredClone(value));
+      this.versions.set(farmId, version);
+    }
+    const snapshot = structuredClone(value);
+    this.snapshots.set(snapshot, version);
+    this.baselines.set(snapshot, structuredClone(value));
     return snapshot;
   }
   async followUpEvidence(farmId: string, submissionId: string) {
@@ -209,10 +235,9 @@ export class WorkRepository {
       },
     };
   }
-  private async hydrateNormalizedPlansAndTasks(farmId: string) {
-    if (!this.pool) return { plans: [] as Plan[], tasks: [] as PlannerTask[] };
-    const [plans, actions, provenance, tasks] = await Promise.all([
-      this.pool.query<{
+  private async hydrateNormalizedPlansAndTasks(farmId: string, client: pg.PoolClient) {
+    const [plans, actions, provenance, tasks] = [
+      await client.query<{
         id: string;
         farmId: string;
         goalStatement: string;
@@ -228,11 +253,11 @@ export class WorkRepository {
                  status,source,created_at AS "createdAt",approved_at AS "approvedAt" FROM plans WHERE farm_id=$1`,
         [farmId],
       ),
-      this.pool.query<{ planId: string; position: number; action: string }>(
+      await client.query<{ planId: string; position: number; action: string }>(
         'SELECT plan_id AS "planId",position,action FROM plan_actions WHERE plan_id IN (SELECT id FROM plans WHERE farm_id=$1)',
         [farmId],
       ),
-      this.pool.query<{
+      await client.query<{
         subjectType: 'plan' | 'task';
         subjectId: string;
         position: number;
@@ -243,7 +268,7 @@ export class WorkRepository {
           WHERE farm_id=$1 AND subject_type IN ('plan', 'task')`,
         [farmId],
       ),
-      this.pool.query<{
+      await client.query<{
         id: string;
         farmId: string;
         planId: string | null;
@@ -278,7 +303,7 @@ export class WorkRepository {
            WHERE t.farm_id=$1`,
         [farmId],
       ),
-    ]);
+    ];
     const iso = (value: Date | string | null) => (value ? new Date(value).toISOString() : null);
     return {
       plans: plans.rows.map((plan) => ({
@@ -317,8 +342,10 @@ export class WorkRepository {
     if (expectedVersion === undefined)
       throw new Error('Work state mutation has no version snapshot');
     const currentVersion = this.versions.get(farmId) ?? 0;
-    if (currentVersion !== expectedVersion) throw new VersionConflictError(currentVersion);
-    const previous = this.states.get(farmId) ?? empty();
+    if (!this.pool && currentVersion !== expectedVersion)
+      throw new VersionConflictError(currentVersion);
+    const previous = this.baselines.get(state);
+    if (!previous) throw new Error('Work state mutation has no baseline');
     const changes = this.changedEntities(previous, state);
     if (this.pool) {
       const client = await this.pool.connect();
@@ -363,23 +390,34 @@ export class WorkRepository {
               entry.command.occurredAt,
             ],
           );
+        await persistReferenceState(client, farmId, state, previous);
         await persistSuggestions(client, farmId, state);
-        await this.persistNormalizedPlansAndTasks(client, farmId, state);
-        await persistSuggestionContext(client, farmId, state);
+        // Unrelated writes must not change entity versions or rewrite their provenance.
+        const oldPlans = new Map(previous.plans.map((plan) => [plan.id, JSON.stringify(plan)]));
+        const oldTasks = new Map(
+          previous.plannerTasks.map((task) => [task.id, JSON.stringify(task)]),
+        );
+        const projections = {
+          ...state,
+          plans: state.plans.filter((plan) => oldPlans.get(plan.id) !== JSON.stringify(plan)),
+          plannerTasks: state.plannerTasks.filter(
+            (task) => oldTasks.get(task.id) !== JSON.stringify(task),
+          ),
+        };
+        await this.persistNormalizedPlansAndTasks(client, farmId, projections);
+        await persistSuggestionContext(client, farmId, projections);
         await this.persistOperatorDeliveries(client, farmId, state);
         await client.query('COMMIT');
       } catch (error) {
         await client.query('ROLLBACK');
-        const latest = await this.pool.query<{ state: WorkState; version: number }>(
-          'SELECT state,version FROM farm_work_states WHERE farm_id=$1',
-          [farmId],
-        );
-        if (latest.rows[0]) {
-          this.states.set(farmId, { ...empty(), ...latest.rows[0].state });
-          this.versions.set(farmId, latest.rows[0].version);
-        }
-        if (error instanceof VersionConflictError)
+        if (error instanceof VersionConflictError) {
+          // Reuse this connection: borrowing before release can exhaust the pool.
+          const latest = await client.query<{ version: number }>(
+            'SELECT version FROM farm_work_states WHERE farm_id=$1',
+            [farmId],
+          );
           throw new VersionConflictError(latest.rows[0]?.version ?? expectedVersion);
+        }
         throw error;
       } finally {
         client.release();
@@ -398,8 +436,10 @@ export class WorkRepository {
         this.processedCommands.set(key, commands);
       }
     }
-    this.states.set(farmId, structuredClone(state));
-    this.versions.set(farmId, expectedVersion + 1);
+    if (!this.pool) {
+      this.states.set(farmId, structuredClone(state));
+      this.versions.set(farmId, expectedVersion + 1);
+    }
   }
   private changedEntities(previous: WorkState, next: WorkState) {
     const changes: Array<{
@@ -993,6 +1033,7 @@ export class WorkRepository {
     farmId: string,
     submissionId: string,
     confirmation?: { confirmedText: string; confirmedBy: string },
+    farm?: Pick<FarmProfile, 'id' | 'countryCode' | 'locality' | 'places'>,
   ) {
     const state = await this.state(farmId);
     const submission = state.submissions.find((candidate) => candidate.id === submissionId);
@@ -1010,24 +1051,14 @@ export class WorkRepository {
       ? state.plannerTasks.find((candidate) => candidate.id === submission.taskId)
       : undefined;
     if (task) task.status = 'completed';
-    const reportText = transcription.confirmedText.toLowerCase();
-    const taskText = task ? `${task.title} ${task.subject}`.toLowerCase() : '';
-    const weatherContext = `${taskText} ${reportText}`;
-    const isWeatherRelevant =
-      task?.instrumentKind === 'rain-gauge' ||
-      ['rain', 'weather', 'storm', 'temperature', 'wind', 'dry spell', 'soil moisture'].some(
-        (term) => weatherContext.includes(term),
+    // A completed review pins historical provenance, including an explicit absence of weather.
+    if (!state.reviews.some((review) => review.submissionId === submission.id))
+      submission.weatherSnapshotId = selectObservationWeather(
+        submission,
+        task,
+        state.weatherSnapshots,
+        farm,
       );
-    const matchingWeather = isWeatherRelevant
-      ? state.weatherSnapshots
-          .filter(
-            (snapshot) =>
-              snapshot.validFrom <= submission.capturedAt.slice(0, 10) &&
-              snapshot.validTo >= submission.capturedAt.slice(0, 10),
-          )
-          .sort((a, b) => b.retrievedAt.localeCompare(a.retrievedAt))[0]
-      : undefined;
-    submission.weatherSnapshotId = matchingWeather?.id ?? null;
     if (!state.reviews.some((review) => review.submissionId === submission.id))
       state.reviews.push({
         id: randomUUID(),
@@ -1464,7 +1495,7 @@ export class WorkRepository {
         continue;
       }
       if (!state.submissions.some((x) => x.id === item.id)) {
-        state.submissions.push({ ...item, syncState: 'acknowledged' });
+        state.submissions.push({ ...item, weatherSnapshotId: null, syncState: 'acknowledged' });
         if (item.kind === 'assigned' && item.taskId) {
           const plannerTask = state.plannerTasks.find((candidate) => candidate.id === item.taskId);
           if (plannerTask) {

@@ -56,4 +56,27 @@ pnpm lint
 
 This is development source, not a production release. PostgreSQL end-to-end behavior, live ASR/model output, current operator integration, and full browser flows require further verification. Some work-state persistence still uses a compatibility aggregate alongside relational tables. Background transcription uses a process-local queue; interrupted work requires retry. External forecast snapshots are not yet included in observation-triggered suggestion prompts.
 
+The sources/markers/weather storage step uses existing relational tables as read authority,
+with atomic compatibility mirrors and the existing farm-wide work version check. Other work
+collections still depend on the aggregate. This does not complete normalization.
+
+Migration startup skips recorded migrations after a minimal schema preflight. Existing schemas
+without a ledger, empty ledgers over existing tables, and inconsistent recorded schemas require
+inspection; the runner does not adopt or repair them. Stop old server writers before applying
+migration 007 and starting the updated server. Its defensive backfill preserves matching rows
+and aggregate insertion order, rejects duplicate identities and divergent rows, and refuses unsupported marker lifecycle
+values instead of remapping them. No backfill is needed on a fresh empty database.
+
+Migration 008 mirrors established observation weather links into relational submissions. It does
+not recalculate old review associations; missing/cross-farm references or contradictory relational
+values stop migration for inspection. New reviews use capture-time, local-date and recorded-location
+checks and pin their initial weather association. Forecasts remain excluded from AI prompts.
+
+PostgreSQL regression tests require an explicit disposable connection; each test creates and
+removes its own random schema. They are skipped in ordinary memory-only test runs:
+
+```sh
+MUNDA_TEST_DATABASE_URL=postgresql://USER@localhost:PORT/TEST_DB pnpm --filter @munda/server test
+```
+
 See [scope](docs/CURRENT-SCOPE.md) and [sync design](docs/CURRENT-SYNC-DESIGN.md) for the intended constraints. Design exports, conversational handoffs, private environment files, media and previous development history are deliberately excluded from this repository.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { weatherFarmFixture } from './weather-linking.fixtures.js';
 import { WorkRepository } from './work-repository.js';
 import { hasUnpreparedSuggestionTasks } from '@munda/contracts';
 
@@ -333,7 +334,7 @@ describe('WorkRepository reconciliation invariants', () => {
       source: {
         provider: 'Open-Meteo' as const,
         model: 'Best match',
-        retrievedAt: new Date().toISOString(),
+        retrievedAt: `${date}T06:00:00.000Z`,
       },
     };
     const snapshot = await work.addWeatherSnapshot(farmId, forecast);
@@ -396,7 +397,12 @@ describe('WorkRepository reconciliation invariants', () => {
       confirmedText: transcription.machineText,
       confirmedBy: 'Planner',
     });
-    await work.completeReviewedSubmission(farmId, submissionId);
+    await work.completeReviewedSubmission(
+      farmId,
+      submissionId,
+      undefined,
+      weatherFarmFixture(farmId, placeId),
+    );
     expect(await work.reportById(farmId, submissionId)).toMatchObject({
       weatherSnapshotId: snapshot.id,
     });
@@ -458,7 +464,12 @@ describe('WorkRepository reconciliation invariants', () => {
       confirmedText: dryTranscription.machineText,
       confirmedBy: 'Planner',
     });
-    await work.completeReviewedSubmission(farmId, drySubmissionId);
+    await work.completeReviewedSubmission(
+      farmId,
+      drySubmissionId,
+      undefined,
+      weatherFarmFixture(farmId, placeId),
+    );
     expect(await work.reportById(farmId, drySubmissionId)).toMatchObject({
       weatherSnapshotId: null,
     });

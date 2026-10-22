@@ -55,7 +55,9 @@ The immutable assignment snapshot retains:
 
 ## Current concurrency constraint
 
-Farm profiles and selected work entities use normalized tables. Work mutations still retain a
+Farm profiles, plans/tasks, sources, markers, and weather snapshots use relational reads.
+Sources, markers, and weather snapshots retain aggregate mirrors written in the same transaction.
+Reference collections preserve insertion order, and work reads use one repeatable-read snapshot. Work mutations still retain a
 compatibility JSONB aggregate with an atomic version check, alongside relational projections.
 Unrelated work edits can therefore contend on the same aggregate. Completing this transition and
 verifying PostgreSQL end-to-end behavior remain outstanding; do not assume full normalization.
@@ -69,3 +71,19 @@ verifying PostgreSQL end-to-end behavior remain outstanding; do not assume full 
   it.
 - Completing one task does not itself create an Insight.
 - Season-end generation is deferred until Munda has a real season boundary event.
+
+## Observation weather provenance
+
+- Human-confirmed farm observations remain authoritative; forecast associations do not alter them.
+- On first review completion, bounded whole-word weather/water terms or a rain-gauge task may
+  associate the observation with a saved forecast. This is deterministic matching, not semantic
+  understanding; the supported terms include English and Chichewa `mvula`.
+- Eligible snapshots belong to the farm, were retrieved no later than capture, include the
+  capture date in the forecast location's timezone, and match recorded place coordinates or
+  (when coordinates are absent) the farm locality. Unknown/malformed context leaves no link.
+- The initial association, including no match, is preserved on repeated review. Existing reviewed
+  associations are not silently recomputed under the revised rules.
+- Aggregate and relational submission weather links commit atomically. Migration 008 copies
+  established aggregate links without recalculating them and rejects inconsistent provenance.
+- External forecasts remain excluded from every AI prompt. Linkage correctness tests do not
+  establish meteorological forecast accuracy; no forecast calibration or scoring is introduced.

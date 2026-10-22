@@ -95,7 +95,11 @@ describe('OpenMeteoWeatherProvider', () => {
     const result = await provider.forecast({ location: 'Maone, Limbe' });
 
     expect(requestedSearches).toEqual(['Maone, Limbe', 'Maone', 'Limbe']);
-    expect(result.location.label).toBe('Limbe, Southern Region, Malawi');
+    expect(result.location).toMatchObject({
+      label: 'Limbe, Southern Region, Malawi',
+      requestedLocation: 'Maone, Limbe',
+      countryCode: 'MW',
+    });
   });
 
   it('rejects a fuzzy prefix result before trying the next locality component', async () => {
@@ -131,7 +135,11 @@ describe('OpenMeteoWeatherProvider', () => {
     const result = await provider.forecast({ location: 'Maone, Limbe' });
 
     expect(requestedSearches).toEqual(['Maone, Limbe', 'Maone', 'Limbe']);
-    expect(result.location.label).toBe('Limbe, Southern Region, Malawi');
+    expect(result.location).toMatchObject({
+      label: 'Limbe, Southern Region, Malawi',
+      requestedLocation: 'Maone, Limbe',
+      countryCode: 'MW',
+    });
   });
 
   it('normalizes an upstream connection failure', async () => {

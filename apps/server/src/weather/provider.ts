@@ -75,6 +75,8 @@ export class OpenMeteoWeatherProvider implements WeatherProvider {
         latitude: resolved.latitude,
         longitude: resolved.longitude,
         timezone: payload.timezone || resolved.timezone || 'Africa/Blantyre',
+        ...(typeof input.location === 'string' ? { requestedLocation: input.location.trim() } : {}),
+        ...('countryCode' in resolved ? { countryCode: resolved.countryCode } : {}),
       },
       days: payload.daily.time.slice(0, 5).map((date, index) => ({
         date,
@@ -130,6 +132,7 @@ export class OpenMeteoWeatherProvider implements WeatherProvider {
       latitude: match.latitude,
       longitude: match.longitude,
       timezone: match.timezone,
+      countryCode: match.country_code,
     };
   }
 
@@ -161,7 +164,7 @@ export class OpenMeteoWeatherProvider implements WeatherProvider {
   }
 }
 
-function normalizeLocationName(value: string) {
+export function normalizeLocationName(value: string) {
   return value
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -169,7 +172,7 @@ function normalizeLocationName(value: string) {
     .toLocaleLowerCase('en');
 }
 
-function parseCoordinates(value: string) {
+export function parseCoordinates(value: string) {
   const match = value
     .trim()
     .match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);

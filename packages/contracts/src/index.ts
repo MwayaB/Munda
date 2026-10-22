@@ -786,6 +786,9 @@ export const WeatherForecastSchema = z.object({
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
     timezone: z.string().min(1),
+    // Provider resolution provenance for named village/district fallback; absent on older snapshots.
+    requestedLocation: z.string().trim().min(1).optional(),
+    countryCode: z.string().length(2).optional(),
   }),
   days: z.array(WeatherDaySchema).length(5),
   source: z.object({

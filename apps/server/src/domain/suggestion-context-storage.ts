@@ -74,9 +74,9 @@ export async function persistSuggestionContext(
   for (const submission of state.submissions) {
     await client.query(
       `INSERT INTO submissions
-      (id,farm_id,kind,task_id,place_id,marker_id,operator_label,actual_performer,assignment_snapshot,captured_at,place_label)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-      ON CONFLICT(id) DO UPDATE SET place_label=EXCLUDED.place_label`,
+      (id,farm_id,kind,task_id,place_id,marker_id,operator_label,actual_performer,assignment_snapshot,captured_at,place_label,weather_snapshot_id)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+      ON CONFLICT(id) DO UPDATE SET place_label=EXCLUDED.place_label,weather_snapshot_id=EXCLUDED.weather_snapshot_id`,
       [
         submission.id,
         farmId,
@@ -89,6 +89,7 @@ export async function persistSuggestionContext(
         submission.assignmentSnapshot,
         submission.capturedAt,
         submission.placeLabel,
+        submission.weatherSnapshotId ?? null,
       ],
     );
     const t = submission.transcription;
