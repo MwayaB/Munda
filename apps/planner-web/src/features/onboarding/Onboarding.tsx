@@ -62,7 +62,7 @@ export function Onboard({
           >
             <div className="cols">
               <Box label="Planner / reviewer" help="Plans tasks and reviews work from the farm.">
-                <input
+                  <input
                   required
                   placeholder="Planner name"
                   value={value.planner}
@@ -100,20 +100,26 @@ export function Onboard({
             title={value.farm ? `Tell us about ${value.farm}` : 'Tell us about the farm'}
             intro="Location, water access and today’s date help keep plans relevant."
           >
-            <div className="cols">
-              <Field label="Farm name">
-                <input
-                  required
-                  placeholder="Farm name"
-                  value={value.farm}
-                  onChange={(e) => change({ ...value, farm: e.target.value })}
-                />
-              </Field>
-              <div className="field-group">
-                <Field label="Farm location">
+            <div className="cols farm-basics-grid">
+              <div className="farm-basics-field">
+                <Field label="Farm name">
+                  <p className="field-hint">Use the name your team already knows.</p>
                   <input
+                    required
+                    placeholder="e.g. Lindeni Farm"
+                    value={value.farm}
+                    onChange={(e) => change({ ...value, farm: e.target.value })}
+                  />
+                </Field>
+              </div>
+              <div className="field-group farm-basics-field">
+                <Field label="Farm location">
+                  <p className="field-hint">
+                    Used for relevant weather and local context.
+                  </p>
+                <input
                     required={!value.useLocation}
-                    placeholder="Add village, district or GPS"
+                    placeholder="e.g. Mchinji, Central Region"
                     value={value.location}
                     onChange={(e) => {
                       setLocationMessage('');
@@ -121,8 +127,8 @@ export function Onboard({
                       change({ ...value, location: e.target.value, useLocation: false });
                     }}
                   />
-                  <div className="checkbox-row">
-                    <label className="check">
+                  <div className="location-assist">
+                    <label className="location-option">
                       <input
                         type="checkbox"
                         checked={value.useLocation || locating}
@@ -164,16 +170,37 @@ export function Onboard({
                             setLocating(false);
                           }
                         }}
-                      />{' '}
-                      {locating ? 'Finding current location…' : 'Use current location'}
+                      />
+                      <span className="location-option-icon" aria-hidden="true">
+                        ⌖
+                      </span>
+                      <span className="location-option-copy">
+                        <b>{locating ? 'Finding your location…' : 'Use this device’s location'}</b>
+                        <small>
+                          {locating
+                            ? 'This usually takes a few seconds.'
+                            : 'Add GPS coordinates automatically'}
+                        </small>
+                      </span>
+                      <span className="location-option-control" aria-hidden="true" />
                     </label>
                     {locationMessage && (
-                      <small
-                        className={locationFailed ? 'location-status error' : 'location-status'}
+                      <div
+                        className={
+                          locationFailed ? 'location-status error' : 'location-status success'
+                        }
                         role={locationFailed ? 'alert' : 'status'}
                       >
-                        {locationMessage}
-                      </small>
+                        <span className="location-status-icon" aria-hidden="true">
+                          {locationFailed ? '!' : '✓'}
+                        </span>
+                        <span>
+                          <b>
+                            {locationFailed ? 'We couldn’t find your location' : 'Location update'}
+                          </b>
+                          <small>{locationMessage}</small>
+                        </span>
+                      </div>
                     )}
                   </div>
                 </Field>

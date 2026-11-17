@@ -612,37 +612,179 @@ button[aria-disabled='true'] {
   gap: 8px;
 }
 
+.farm-basics-grid {
+  align-items: start;
+  gap: 24px;
+}
+
+.farm-basics-field {
+  min-width: 0;
+}
+
+.farm-basics-field .field {
+  gap: 9px;
+}
+
+.field-hint {
+  min-height: 34px;
+  margin: -2px 0 1px;
+  color: #788078;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.farm-basics-field .field > input {
+  min-height: 52px;
+  border-radius: 9px;
+  padding-inline: 15px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.farm-basics-field .field > input:focus {
+  border-color: #71876d;
+  box-shadow: 0 0 0 3px rgba(80, 108, 76, 0.12);
+  outline: 0;
+}
+
 .field-group input[type='text'] {
   width: 100%;
   box-sizing: border-box;
 }
 
-.checkbox-row {
-  display: flex;
+.location-assist {
+  display: grid;
+  gap: 9px;
+}
+
+.location-option {
+  position: relative;
+  min-height: 62px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 16px;
+  gap: 11px;
   align-items: center;
-  gap: 8px;
-  margin: 0; /* kill any default offset that's pushing it right */
-}
-
-.checkbox-row input[type='checkbox'] {
-  margin: 0;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-
-.checkbox-row label {
-  line-height: 1; /* stops the label text from drifting off-center */
+  padding: 11px 13px;
+  border: 1px solid #d6dbd3;
+  border-radius: 9px;
+  background: #fbfcf8;
   cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.location-option:hover {
+  border-color: #9aaa96;
+  background: #f7faf4;
+}
+
+.location-option:focus-within {
+  border-color: #71876d;
+  box-shadow: 0 0 0 3px rgba(80, 108, 76, 0.12);
+}
+
+.location-option:has(input:checked) {
+  border-color: #789273;
+  background: #edf3e9;
+}
+
+.location-option > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.location-option-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #e8eee4;
+  color: #4f6a4c;
+  font-size: 18px;
+}
+
+.location-option-copy,
+.location-option-copy b,
+.location-option-copy small {
+  display: block;
+}
+
+.location-option-copy b {
+  color: #344632;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.location-option-copy small {
+  margin-top: 4px;
+  color: #7b837a;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.location-option-control {
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid #aeb8ac;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.location-option:has(input:checked) .location-option-control {
+  border-color: #365f3d;
+  background: #365f3d;
+  box-shadow: inset 0 0 0 3px #edf3e9;
 }
 
 .location-status {
-  color: var(--moss);
-  font-size: 11px;
-  line-height: 1.4;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 11px 12px;
+  border: 1px solid #cddbc9;
+  border-radius: 8px;
+  background: #f0f6ed;
+  color: #466244;
 }
+
 .location-status.error {
-  color: #9a3827;
+  border-color: #e4b9ae;
+  background: #fff5f2;
+  color: #873c2e;
+}
+
+.location-status-icon {
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #dbe9d7;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.location-status.error .location-status-icon {
+  background: #f3d6cf;
+}
+
+.location-status b,
+.location-status small {
+  display: block;
+}
+
+.location-status b {
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.location-status small {
+  margin-top: 3px;
+  font-size: 10px;
+  line-height: 1.45;
 }
 .chips {
   display: flex;
